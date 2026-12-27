@@ -1,0 +1,15 @@
+# firmware files: never commit (manufacturer / third-party code)
+*.bin
+*.BIN
+*.FW
+*.fw
+*.patch
+!tools/adfus.bin
+!tools/nandwrite.bin
+# build output
+*.elf
+*.o
+theme/sty/
+theme/out/
+tools/actions_dump
+__pycache__/
