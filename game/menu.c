@@ -42,7 +42,7 @@ static void card(int i, int sel)
 static void draw(int sel)
 {
     fill(0, 0, 240, 320, BLACK);
-    text(20, 40, "GAMES", 4, WHITE, BLACK);
+    text_c(40, "GAMES", 4, WHITE, BLACK);
     card(0, sel == 0); card(1, sel == 1);
     text_c(292, "PLAY = START", 1, GREY, BLACK);
 }

@@ -203,3 +203,12 @@ Home "Game" (Radio slot) opens a menu (bank 8) -> Breakout (bank 9) / Highway ca
 - Hook: resident 0x110578..0x1107fc (MENGINE owns 0x110800+), info block at 0x2007d0 (free bss tail);
   the bank's svc6 veneer (link 0x186616c8) -> hook. Never call type-48 banks from the hook (they load over the list).
 - Ghidra: tools/ghidra/MapAP.java maps any YQHX module (banks at tag addresses, tables 0x800/0x1000/0x1800/0x2000).
+
+## List styles and covers (v1.1.0)
+- common.sty layout index at 0x938000: 8-byte entries (ptr, count). Entry 6 = list styles, 16 entries of 28 bytes
+  at 0x938cc4. Each entry: +0 u32 row-records ptr (records at ptr+12, 44 bytes each), +0x16 u16 header
+  (rows<<8 | row height). The Music song list asks for style 0x6000 = entry 0.
+- Row draw (DRV_UI bank 0x13180000): icon at (+6, row*h + +8), text x = +0x1a, width +0x1e,
+  text y = row*h + bg y + (h-16)/2. The bl at 0x13180340 starts name scrolling (NOPed: its redraw broke covers).
+- Song list: fsel index = list index - fixed entries (u16 0x20074a); folders u16 0x20073c, files u16 0x20073e.
+- svc6 sel 0x1f draws a common.sty picture (id|0x8000, x, y); slot 510 holds the "Songs" title.

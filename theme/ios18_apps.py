@@ -25,12 +25,45 @@ def load_out(name):
 def big(w, h, col=BLACK): return Image.new('RGB', (w * S, h * S), col)
 
 
+def status_bar(d, res):
+    """iOS status bar: bold white clock digits (both 8x13 sets + colons) and the rounded iOS battery."""
+    OPAQUE = (4, 4, 4)                                   # near black; pure black is transparent
+    f = font('Bold', 12 * S)
+    for ids, colon in ((range(25, 35), 20), (range(107, 117), 79)):
+        for ch, k in list(zip('0123456789', ids)) + [(':', colon)]:
+            _, w, h = res[k]; im = big(w, h, OPAQUE); dr = ImageDraw.Draw(im)
+            bb = dr.textbbox((0, 0), ch, font=f)
+            dr.text(((w * S - (bb[2] - bb[0])) // 2 - bb[0], (h * S - (bb[3] - bb[1])) // 2 - bb[1]), ch, font=f, fill=WHITE)
+            put(d, res, k, im.resize((w, h), Image.LANCZOS))
+    for k in (142, 143, 146, 147, 148, 149, 150, 151, 152):   # app-mode icons at x=0: covered the hour digit
+        off, w, h = res[k]; d[off:off + w * h * 2] = bytes(w * h * 2)   # 0x0000 = transparent, nothing drawn
+    import numpy as np
+    orig, ores = ios18.load('common')                    # read each battery's level/colour from the stock image
+    for k in list(range(90, 101)) + list(range(157, 169)) + [429]:
+        off, w, h = ores[k]
+        px = np.frombuffer(bytes(orig[off:off + w * h * 2]), '<u2').reshape(h, w).astype(int)
+        r, g, b = (px >> 11) * 255 // 31, ((px >> 5) & 63) * 255 // 63, (px & 31) * 255 // 31
+        if ((r > 200) & (g > 150) & (b < 90)).sum() > 6: frac, col = 1.0, (52, 199, 89)     # yellow = charging
+        elif ((r > 180) & (g < 90)).sum() > 6: frac, col = 0.15, (255, 59, 48)             # red = low
+        else:
+            inner = (r[3:h - 3, 3:w - 5] > 160)
+            frac, col = max(0.08, inner.any(0).mean()), WHITE
+        im = big(w, h, OPAQUE); dr = ImageDraw.Draw(im)
+        bw = w - 3                                       # body; 2 px nub on the right
+        dr.rounded_rectangle([0, 1 * S, bw * S - 1, (h - 1) * S - 1], radius=3 * S, outline=(120, 120, 124), width=S)
+        dr.rounded_rectangle([2 * S, 3 * S, int((2 + (bw - 4) * frac) * S) - 1, (h - 3) * S - 1], radius=int(1.5 * S), fill=col)
+        dr.rounded_rectangle([(bw + 1) * S, (h // 2 - 2) * S, (bw + 2) * S - 1, (h // 2 + 2) * S - 1], radius=S // 2, fill=(120, 120, 124))
+        put(d, res, k, im.resize((w, h), Image.LANCZOS))
+
+
 def chevron(dr, x, cy, col=CHEV):
     dr.line([(x * S, (cy - 5) * S), ((x + 5) * S, cy * S), (x * S, (cy + 5) * S)], fill=col, width=int(1.8 * S), joint='curve')
 
 
 # ---------------- shared lists / Settings ----------------
 ROW_H, ROWS, THUMB = 56, 5, 44          # Apple Music rows: 5 per page (35 + 5*56 = 315)
+TITLE = 510                            # free common.sty slot: song-list title image
+BROWSER_STYLE = 0x938cda               # first list style (icon from list data, icon x 3): the Music song list
 SONG_ICONS = (80, 383)                   # row icons that become the album-art tile (383 = music-file list)
 TILE = 80
 
@@ -56,17 +89,22 @@ def bigger_lists(d):
         ImageDraw.Draw(im).line([(THUMB + 14, ROW_H - 1), (240, ROW_H - 1)], fill=(56, 56, 58))
         place(k, im, dup=k == 435, free=free)   # DRV_UI scrolls the selected name over a copy stored right after 435
     place(TILE, art_placeholder(THUMB, THUMB))
+    assert struct.unpack_from('<4I', d, 0x400 + TITLE * 16) == (0, 0, 0, 0)    # unused table slot
+    t = Image.new('RGB', (120, 17), BLACK)                                    # "Songs" header, drawn by covers/cover.c
+    ImageDraw.Draw(t).text((0, 13), 'Songs', font=font('Bold', 16), fill=WHITE, anchor='ls')
+    place(TITLE, t)
     dy = (ROW_H - 43) // 2; hdr = rows = 0
     L, R = 0x937ef4, 0x93aa00
     for i in range(L, R - 10, 2):
         if struct.unpack_from('<H', d, i)[0] == 0x062b and struct.unpack_from('<H', d, i + 8)[0] == 0x93:
             struct.pack_into('<H', d, i, ROWS << 8 | ROW_H); hdr += 1
-            p = struct.unpack_from('<I', d, i + 6)[0]
+            p = struct.unpack_from('<I', d, i - 0x16)[0]          # this style's 28-byte entry starts 0x16 before its header word
+            assert p >> 16 == 0x93, hex(i)
             for r in range(8):                                   # row records, 22 halfwords each
                 j = p + 12 + r * 44
                 if struct.unpack_from('<H', d, j)[0] != 0x80E9: break
                 f = list(struct.unpack_from('<22H', d, j))
-                thumb = f[1] & 0x7fff in SONG_ICONS
+                thumb = f[1] & 0x7fff in SONG_ICONS or i + 0 == BROWSER_STYLE   # music file browser: data-icon style
                 if thumb: f[3], f[4] = 6, f[8] + (ROW_H - THUMB) // 2       # art tile at the left
                 else: f[4] += dy
                 f[14] += dy                                                  # text y (f[11..12] meaning unknown: untouched)
@@ -304,6 +342,15 @@ def build_music():
     for k in (153, 154, 155, 156, 436):
         if k in cres:
             _, w, h = cres[k]; put(cd, cres, k, Image.new('RGB', (w, h), (1, 1, 1)))
+    for k in [78, 79] + list(range(95, 118)) + [145, 152]:   # status bar icons: grey 0x4a49 box -> black
+        off, w, h = cres[k]
+        px = np.frombuffer(bytes(cd[off:off + w * h * 2]), '<u2')
+        v = ((px.astype(int) >> 5) & 63) * 255 // 63                    # grey/white icons: green channel = brightness
+        a = np.clip((v - 74) * 255 // (255 - 74), 0, 255)    # unblend the grey background
+        new = ((a * 31 // 255) << 11) | ((a * 63 // 255) << 5) | (a * 31 // 255)
+        new[new == 0] = 0x0020                               # opaque black (0x0000 is transparent)
+        cd[off:off + w * h * 2] = new.astype('<u2').tobytes()
+    status_bar(cd, cres)
     open(os.path.join(OUT, 'common.sty'), 'wb').write(cd)
     for k in (71, 100):
         if k in tres:

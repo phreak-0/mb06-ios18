@@ -32,6 +32,14 @@ assert f[vo:vo + 10] == VENEER_OLD, f[vo:vo + 10].hex()
 f[vo:vo + 10] = VENEER_NEW
 fw[a:a + sz] = f
 struct.pack_into('<I', fw, eo + 0x1c, sum(struct.unpack_from('<%dI' % (sz // 4), fw, a)) & 0xffffffff)
+# DRV_UI row draw: no name scrolling (its timer redraw garbles the covers). bl scroll_start @0x13180340 -> nop.w
+for i in range(240):
+    eo2 = 0x200 + i * 32
+    if fw[eo2:eo2 + 11] == b'DRV_UI  DRV': break
+st2, sz2 = struct.unpack_from('<II', fw, eo2 + 16); po = st2 * 512 + 0x6000 + 0x340
+assert fw[po:po + 4] in (bytes.fromhex('00f02af8'), bytes.fromhex('aff30080')), fw[po:po + 4].hex()
+fw[po:po + 4] = bytes.fromhex('aff30080')
+struct.pack_into('<I', fw, eo2 + 0x1c, sum(struct.unpack_from('<%dI' % (sz2 // 4), fw, st2 * 512)) & 0xffffffff)
 struct.pack_into('<I', fw, 0x10, sum(struct.unpack_from('<1920I', fw, 0x200)) & 0xffffffff)
 struct.pack_into('<H', fw, 0x1fe, sum(struct.unpack_from('<255H', fw, 0)) & 0xffff)
 open(sys.argv[2], 'wb').write(fw); print('covers hook', len(code), 'bytes ->', sys.argv[2])

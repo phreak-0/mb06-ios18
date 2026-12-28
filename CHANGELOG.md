@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.0-beta — 2026-12-28
+
+- Album covers in the song list (MP3 with an embedded JPEG).
+- "Songs" title above the song list.
+- iOS status bar: bold clock digits, iOS battery, no grey boxes, no icon over the hour.
+- Fixed list layouts: each list style now gets its own row layout (song text no longer under the cover).
+- List names no longer scroll (the scroll redraw broke the covers).
+- Games title and home-screen labels centred.
+
 ## v1.0.0-beta — 2026-12-27
 
 First public release. Tested on one AiWorth MB06.

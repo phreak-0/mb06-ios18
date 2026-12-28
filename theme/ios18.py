@@ -195,18 +195,19 @@ def build_logo():
         open(os.path.join(OUT, name + '.sty'), 'wb').write(d)
 
 
-def label(text, w, h, colour=(245, 245, 247)):
+def label(text, w, h, colour=(245, 245, 247), dx=0):
     im = Image.new('RGB', (w * S, h * S), BG)
     f = font('Medium', 11 * S)
     dr = ImageDraw.Draw(im)
     bb = dr.textbbox((0, 0), text, font=f)
-    dr.text(((w * S - (bb[2] - bb[0])) // 2 - bb[0], (h * S - (bb[3] - bb[1])) // 2 - bb[1]), text, font=f, fill=colour)
+    dr.text(((w * S - (bb[2] - bb[0])) // 2 - bb[0] + int(dx * S), (h * S - (bb[3] - bb[1])) // 2 - bb[1]), text, font=f, fill=colour)
     return im.resize((w, h), Image.LANCZOS)
 
 
 # grid cell order verified on device: labels 27,39,33 / 46,8,36 / 5,2,42
 GRID = ['music', 'memos', 'photos', 'tv', 'books', 'game', 'bt', 'files', 'settings']   # Radio slot -> Game (install_game.py swaps RADIO.AP/WORKSTEP.AP names)
 TRIPLE = {'files': 0, 'bt': 3, 'books': 6, 'music': 25, 'photos': 31, 'radio': 34, 'memos': 37, 'settings': 40, 'tv': 44, 'game': 34}   # game uses Radio's images: radio.ap now loads the game
+LABEL_DX = [-1.5, 0.5, -2.5]   # firmware label boxes (x 4/82/163, 76 wide) vs icon centres
 ICON_X, ICON_Y = [12, 92, 170], [14, 109, 206]   # where the firmware redraws (measured from hover ghosts)   # measured on device
 
 
@@ -247,7 +248,7 @@ def build_mainmenu():
         base = TRIPLE[key]
         put(d, res, base, small(key))                   # normal state == painted background
         put(d, res, base + 1, selected(key))            # highlighted state
-        put(d, res, base + 2, label(APPS[key][3], 76, 24))
+        put(d, res, base + 2, label(APPS[key][3], 76, 24, dx=LABEL_DX[c]))
     put(d, res, 28, home)
     for k, key in {12: 'books', 13: 'files', 15: 'music', 17: 'photos', 18: 'radio', 19: 'memos',
                    20: 'settings', 21: 'files', 23: 'tv', 43: 'settings'}.items():   # app-launch screens
@@ -257,7 +258,7 @@ def build_mainmenu():
     prev.paste(home, (0, 24))
     for i, key in enumerate(GRID):
         r, c = divmod(i, 3)
-        prev.paste(label(APPS[key][3], 76, 24), ([8, 88, 168][c], 24 + [78, 168, 264][r]))
+        prev.paste(label(APPS[key][3], 76, 24, dx=LABEL_DX[c]), ([4, 82, 163][c], 24 + [78, 168, 264][r]))
     prev.save(os.path.join(OUT, 'preview_home.png'))
 
 

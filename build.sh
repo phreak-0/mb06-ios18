@@ -15,5 +15,7 @@ args=(); for f in out/*.sty; do n=$(basename "$f" .sty); args+=("${n^^}=$f"); do
 python3 pack.py "$BASE" "$W/theme.bin" "${args[@]}"
 cd ../game
 python3 install_games.py "$W/theme.bin" "$W/games.bin"
-python3 patch_aod.py "$W/games.bin" "$OUT"
+python3 patch_aod.py "$W/games.bin" "$W/aod.bin"
+cd ../covers && sh build.sh >/dev/null
+python3 patch_covers.py "$W/aod.bin" "$OUT"
 sha256sum "$OUT"
